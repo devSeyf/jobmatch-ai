@@ -1,0 +1,38 @@
+# Run everything with:  docker compose up --build
+# Values like ${POSTGRES_USER} come from the .env file next to this file.
+
+services:
+  db:
+    # Official Postgres + the pgvector extension already installed.
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Named volume: data survives `docker compose down` (only `down -v` deletes it).
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Inside the compose network, the DB hostname is the service name "db", not localhost.
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ai-service and web are added in the next pieces of Phase 0.
+
+volumes:
+  db-data:

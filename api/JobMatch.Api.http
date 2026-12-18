@@ -1,0 +1,6 @@
+@JobMatch.Api_HostAddress = http://localhost:8080
+
+GET {{JobMatch.Api_HostAddress}}/health
+Accept: text/plain
+
+###
