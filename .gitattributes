@@ -1,0 +1,7 @@
+# Store every text file with LF line endings in git.
+# Dockerfiles and shell scripts break inside Linux containers if they have Windows CRLF endings.
+* text=auto eol=lf
+
+# Windows-only files keep CRLF.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf

@@ -28,11 +28,23 @@ services:
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
     ports:
       - "8080:8080"
+      # The API calls the Python service by its compose service name.
+      AiService__BaseUrl: http://ai-service:8000
     depends_on:
       db:
         condition: service_healthy
+      ai-service:
+        condition: service_started
 
-  # ai-service and web are added in the next pieces of Phase 0.
+  ai-service:
+    build: ./ai-service
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+    ports:
+      - "8000:8000"
+    # No DB settings on purpose: this service is stateless and never touches Postgres.
+
+  # web is added in the next piece of Phase 0.
 
 volumes:
   db-data:
