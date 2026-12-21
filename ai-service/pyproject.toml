@@ -5,8 +5,23 @@ description = "JobMatch AI: PDF parsing, chunking and embeddings (stateless, no 
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.168.3",
+    "pypdf[crypto]>=7.4.2",
+    "python-multipart>=0.0.37",
     "uvicorn[standard]>=0.58.0",
 ]
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.9.0",
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+# Lets the tests import the "app" folder.
+pythonpath = ["."]
+testpaths = ["tests"]
 
 # No [build-system]: this is an app we run, not a library we publish,
 # so uv only installs the dependencies and does not build/install the project itself.
