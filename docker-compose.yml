@@ -24,12 +24,10 @@ services:
     build: ./api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      # Inside the compose network, the DB hostname is the service name "db", not localhost.
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      AiService__BaseUrl: http://ai-service:8000
     ports:
       - "8080:8080"
-      # The API calls the Python service by its compose service name.
-      AiService__BaseUrl: http://ai-service:8000
     depends_on:
       db:
         condition: service_healthy
