@@ -1,4 +1,6 @@
 using JobMatch.Api.AiService;
+using JobMatch.Api.Resumes;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,9 +26,19 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    // Test page at /scalar, built from the OpenAPI file above.
+    // Its adverts and online extras are off.
+    app.MapScalarApiReference(options => options
+        .HideDeveloperTools()
+        .DisableTelemetry()
+        .DisableAgent()
+        .DisableDefaultFonts());
 }
 
 // Returns 200 "Healthy" when every registered check passes, 503 "Unhealthy" otherwise.
 app.MapHealthChecks("/health");
+
+app.MapResumeEndpoints();
 
 app.Run();
