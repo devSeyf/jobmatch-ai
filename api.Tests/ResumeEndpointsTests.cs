@@ -3,14 +3,13 @@ using System.Net.Http.Json;
 using System.Text;
 using JobMatch.Api.AiService;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMatch.Api.Tests;
 
 /// <summary>Starts the real API in memory. Only the Python service is fake.</summary>
-public class ResumeEndpointsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class ResumeEndpointsTests(ApiFactory factory)
+    : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Returns_the_text_of_the_resume()

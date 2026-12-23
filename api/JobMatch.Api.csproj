@@ -8,7 +8,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.SemanticKernel" Version="1.83.0" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Put the prompt files next to the built app, so the code can read them. -->
+    <None Update="Prompts\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

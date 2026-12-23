@@ -26,6 +26,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       AiService__BaseUrl: http://ai-service:8000
+      Llm__ApiKey: ${LLM_API_KEY}
     ports:
       - "8080:8080"
     depends_on:
@@ -36,11 +37,9 @@ services:
 
   ai-service:
     build: ./ai-service
-    environment:
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
     ports:
       - "8000:8000"
-    # No DB settings on purpose: this service is stateless and never touches Postgres.
+    # No DB settings and no API key on purpose: this service only reads PDFs for now.
 
   web:
     build: ./web
