@@ -5,9 +5,6 @@ namespace JobMatch.Api.Jobs;
 
 public static class JobEndpoints
 {
-    // Longer than any normal posting. We pay for every word we send to the model.
-    private const int MaxPostingLength = 20_000;
-
     public static void MapJobEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/jobs/requirements", ExtractRequirementsAsync)
@@ -19,20 +16,21 @@ public static class JobEndpoints
 
     private static async Task<Results<Ok<JobRequirements>, ProblemHttpResult>> ExtractRequirementsAsync(
         JobPosting posting,
-        JobRequirementsExtractor extractor,
-        ILogger<JobRequirementsExtractor> logger,
+        StructuredExtractor extractor,
+        ILogger<StructuredExtractor> logger,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(posting.Text) || posting.Text.Length > MaxPostingLength)
+        if (string.IsNullOrWhiteSpace(posting.Text) || posting.Text.Length > StructuredExtractor.MaxTextLength)
         {
             return TypedResults.Problem(
-                $"The posting must have between 1 and {MaxPostingLength} characters.",
+                $"The posting must have between 1 and {StructuredExtractor.MaxTextLength} characters.",
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
         try
         {
-            return TypedResults.Ok(await extractor.ExtractAsync(posting.Text, cancellationToken));
+            return TypedResults.Ok(await extractor.ExtractAsync<JobRequirements>(
+                "extract-requirements", posting.Text, cancellationToken));
         }
         catch (LlmException exception)
         {

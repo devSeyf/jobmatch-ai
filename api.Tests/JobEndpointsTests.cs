@@ -1,13 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using JobMatch.Api.Jobs;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.SemanticKernel.ChatCompletion;
-using Microsoft.SemanticKernel.Connectors.OpenAI;
 
 namespace JobMatch.Api.Tests;
 
@@ -20,7 +14,7 @@ public class JobEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Returns_the_requirements_from_the_model()
     {
-        var response = await Extract("We need a junior C# developer.", new FakeProvider(HttpStatusCode.OK, Answer(GoodAnswer)));
+        var response = await Extract("We need a junior C# developer.", new FakeProvider(HttpStatusCode.OK, FakeProvider.Answer(GoodAnswer)));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var job = await response.Content.ReadFromJsonAsync<JobRequirements>();
@@ -34,7 +28,7 @@ public class JobEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Sends_our_prompt_the_posting_and_a_strict_schema()
     {
-        var provider = new FakeProvider(HttpStatusCode.OK, Answer(GoodAnswer));
+        var provider = new FakeProvider(HttpStatusCode.OK, FakeProvider.Answer(GoodAnswer));
 
         await Extract("We need a junior C# developer.", provider);
 
@@ -67,7 +61,7 @@ public class JobEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [InlineData("""{"Title":"Backend Dev""")] // cut off in the middle
     public async Task Returns_503_when_the_answer_is_not_usable(string answer)
     {
-        var response = await Extract("A posting", new FakeProvider(HttpStatusCode.OK, Answer(answer)));
+        var response = await Extract("A posting", new FakeProvider(HttpStatusCode.OK, FakeProvider.Answer(answer)));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -78,7 +72,7 @@ public class JobEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [InlineData("too long")]
     public async Task Rejects_an_empty_or_huge_posting_without_calling_the_model(string? text)
     {
-        var provider = new FakeProvider(HttpStatusCode.OK, Answer(GoodAnswer));
+        var provider = new FakeProvider(HttpStatusCode.OK, FakeProvider.Answer(GoodAnswer));
 
         var response = await Extract(text == "too long" ? new string('a', 20_001) : text, provider);
 
@@ -86,37 +80,6 @@ public class JobEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Null(provider.LastRequest);
     }
 
-    private async Task<HttpResponseMessage> Extract(string? text, FakeProvider provider)
-    {
-        var api = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IChatCompletionService>(
-                new OpenAIChatCompletionService("gpt-test", "test-key", httpClient: new HttpClient(provider)))));
-
-        return await api.CreateClient().PostAsJsonAsync("/jobs/requirements", new { text });
-    }
-
-    /// <summary>The model's text, wrapped the way the provider sends it.</summary>
-    private static string Answer(string content) => JsonSerializer.Serialize(new
-    {
-        id = "1",
-        @object = "chat.completion",
-        created = 1,
-        model = "gpt-test",
-        choices = new[] { new { index = 0, finish_reason = "stop", message = new { role = "assistant", content } } },
-    });
-
-    private class FakeProvider(HttpStatusCode status, string body) : HttpMessageHandler
-    {
-        public string? LastRequest { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            LastRequest = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(status)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
-            };
-        }
-    }
+    private Task<HttpResponseMessage> Extract(string? text, FakeProvider provider) =>
+        factory.CreateClient(provider).PostAsJsonAsync("/jobs/requirements", new { text });
 }

@@ -1,6 +1,7 @@
 using System.ClientModel;
 using JobMatch.Api.AiService;
 using JobMatch.Api.Jobs;
+using JobMatch.Api.Llm;
 using JobMatch.Api.Resumes;
 using Microsoft.SemanticKernel;
 using OpenAI;
@@ -43,7 +44,7 @@ var chatModel = builder.Configuration["Llm:ChatModel"]
 var llmClient = new OpenAIClient(
     new ApiKeyCredential(llmKey), new OpenAIClientOptions { Endpoint = new Uri(llmUrl) });
 builder.Services.AddOpenAIChatCompletion(chatModel, llmClient);
-builder.Services.AddSingleton<JobRequirementsExtractor>();
+builder.Services.AddSingleton<StructuredExtractor>();
 
 var app = builder.Build();
 

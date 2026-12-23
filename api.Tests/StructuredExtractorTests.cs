@@ -1,20 +1,19 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
-using JobMatch.Api.Jobs;
 using JobMatch.Api.Llm;
 using Microsoft.SemanticKernel.Connectors.OpenAI;
 using OpenAI;
 
 namespace JobMatch.Api.Tests;
 
-public class JobRequirementsExtractorTests
+public class StructuredExtractorTests
 {
     [Fact]
     public async Task Reports_a_model_failure_when_the_provider_cannot_be_reached()
     {
         var extractor = CreateExtractor(_ => throw new HttpRequestException("No such host"));
 
-        await Assert.ThrowsAsync<LlmException>(() => extractor.ExtractAsync("A posting", CancellationToken.None));
+        await Assert.ThrowsAsync<LlmException>(() => Extract(extractor));
     }
 
     [Fact]
@@ -22,7 +21,7 @@ public class JobRequirementsExtractorTests
     {
         var extractor = CreateExtractor(NeverAnswers, timeout: TimeSpan.FromMilliseconds(100));
 
-        await Assert.ThrowsAsync<LlmException>(() => extractor.ExtractAsync("A posting", CancellationToken.None));
+        await Assert.ThrowsAsync<LlmException>(() => Extract(extractor));
     }
 
     [Fact]
@@ -31,8 +30,13 @@ public class JobRequirementsExtractorTests
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => CreateExtractor(NeverAnswers).ExtractAsync("A posting", cancellation.Token));
+            () => Extract(CreateExtractor(NeverAnswers), cancellation.Token));
     }
+
+    private static Task<Answer> Extract(StructuredExtractor extractor, CancellationToken cancellationToken = default) =>
+        extractor.ExtractAsync<Answer>("extract-requirements", "A posting", cancellationToken);
+
+    private record Answer(string Title);
 
     private static async Task<HttpResponseMessage> NeverAnswers(CancellationToken cancellationToken)
     {
@@ -41,18 +45,18 @@ public class JobRequirementsExtractorTests
     }
 
     // Built like in Program.cs, with one retry so the tests stay fast.
-    private static JobRequirementsExtractor CreateExtractor(
+    private static StructuredExtractor CreateExtractor(
         Func<CancellationToken, Task<HttpResponseMessage>> answer, TimeSpan? timeout = null)
     {
         var client = new OpenAIClient(new ApiKeyCredential("test-key"), new OpenAIClientOptions
         {
-            Transport = new HttpClientPipelineTransport(new HttpClient(new FakeProvider(answer))),
+            Transport = new HttpClientPipelineTransport(new HttpClient(new FakeNetwork(answer))),
             RetryPolicy = new ClientRetryPolicy(maxRetries: 1),
         });
-        return new JobRequirementsExtractor(new OpenAIChatCompletionService("gpt-test", client), timeout);
+        return new StructuredExtractor(new OpenAIChatCompletionService("gpt-test", client), timeout);
     }
 
-    private class FakeProvider(Func<CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    private class FakeNetwork(Func<CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken) => answer(cancellationToken);

@@ -1,35 +1,39 @@
 using System.Text.Json;
-using JobMatch.Api.Llm;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
 using Microsoft.SemanticKernel.Connectors.OpenAI;
 
-namespace JobMatch.Api.Jobs;
+namespace JobMatch.Api.Llm;
 
-/// <summary>Asks the language model to turn a job posting into <see cref="JobRequirements"/>.</summary>
-public class JobRequirementsExtractor(IChatCompletionService chat, TimeSpan? timeout = null)
+/// <summary>Asks the language model to read a text and answer in the shape of a C# type.</summary>
+public class StructuredExtractor(IChatCompletionService chat, TimeSpan? timeout = null)
 {
+    /// <summary>Longer than any normal posting or resume. We pay for every word we send.</summary>
+    public const int MaxTextLength = 20_000;
+
     // The library retries by itself when the model is busy. This limits the total wait.
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
 
-    // The prompt lives in its own file, so we can change and compare prompts without touching code.
-    private static readonly string Prompt = File.ReadAllText(
-        Path.Combine(AppContext.BaseDirectory, "Prompts", "extract-requirements.md"));
-
-    private static readonly OpenAIPromptExecutionSettings Settings = new()
+    /// <param name="promptName">The name of a file in the Prompts folder, without ".md".</param>
+    /// <param name="text">The text to read.</param>
+    public async Task<T> ExtractAsync<T>(string promptName, string text, CancellationToken cancellationToken)
     {
-        // Structured output: the model can only answer with JSON that fits this type.
-        ResponseFormat = typeof(JobRequirements),
-        // We copy facts out of a text. That needs no creativity and little thinking.
-        Temperature = 0,
-        ReasoningEffort = "low",
-    };
+        // The prompts live in their own files, so we can change and compare them without touching code.
+        var prompt = await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Prompts", $"{promptName}.md"), cancellationToken);
 
-    public async Task<JobRequirements> ExtractAsync(string posting, CancellationToken cancellationToken)
-    {
         // System message = our rules. User message = the text to work on.
-        var messages = new ChatHistory(Prompt);
-        messages.AddUserMessage(posting);
+        var messages = new ChatHistory(prompt);
+        messages.AddUserMessage(text);
+
+        var settings = new OpenAIPromptExecutionSettings
+        {
+            // Structured output: the model can only answer with JSON that fits this type.
+            ResponseFormat = typeof(T),
+            // We copy facts out of a text. That needs no creativity and little thinking.
+            Temperature = 0,
+            ReasoningEffort = "low",
+        };
 
         // Stops when the user leaves or when the time is up, whichever comes first.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -38,9 +42,9 @@ public class JobRequirementsExtractor(IChatCompletionService chat, TimeSpan? tim
         try
         {
             var answer = await chat.GetChatMessageContentAsync(
-                messages, Settings, cancellationToken: limit.Token);
+                messages, settings, cancellationToken: limit.Token);
 
-            return JsonSerializer.Deserialize<JobRequirements>(answer.Content ?? "")
+            return JsonSerializer.Deserialize<T>(answer.Content ?? "")
                 ?? throw new JsonException("The model returned an empty answer.");
         }
         catch (Exception exception) when (IsModelFailure(exception, cancellationToken))
